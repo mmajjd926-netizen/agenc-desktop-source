@@ -3,6 +3,14 @@ import type { DeliveryFile } from "../../../../vendor/agenc-wallet/delivery-file
 import { whenWords } from "./JobTerms.js";
 import { DeliveryText } from "./DeliveryText.js";
 
+/** The time left to review, rounded up to the minute: "1 day 1 hour", "45 minutes". */
+function timeLeftWords(ms: number): string {
+  if (ms < 60_000) return "Less than a minute";
+  const minutes = Math.ceil(ms / 60_000);
+  return ([[Math.floor(minutes / 1440), "day"], [Math.floor(minutes / 60) % 24, "hour"], [minutes % 60, "minute"]] as const)
+    .filter(([count]) => count > 0).map(([count, unit]) => `${count} ${unit}${count === 1 ? "" : "s"}`).join(" ");
+}
+
 export interface DeliveryManifestProps {
   text: string | null;
   literal?: boolean;
@@ -29,7 +37,7 @@ export function DeliveryManifest({ text, literal = false, files, previews, repai
   }, [reviewEndsAt]);
   return <section aria-label="Delivery manifest" className="market-sheet">
     <h4>Delivered work</h4>
-    {reviewEndsAt !== null && <p>Review by {whenWords(reviewEndsAt)}. {reviewEndsAt > now ? Math.ceil((reviewEndsAt - now) / 60000) + " min remaining." : "The review window has ended."} The job can pay automatically after that time.</p>}
+    {reviewEndsAt !== null && <p>Review by {whenWords(reviewEndsAt)}. {reviewEndsAt > now ? timeLeftWords(reviewEndsAt - now) + " remaining." : "The review window has ended."} The job can pay automatically after that time.</p>}
     {(!verified || failed) && <p role="status">Payment approval is pending. The current delivery could not be verified. <button type="button" className="market-link" onClick={() => { setFailed(false); onRetry(); }}>Retry</button></p>}
     {repairs.length > 0 && <><h4>Files to repair</h4><ul>{repairs.map((r, i) => <li key={i}>{r}</li>)}</ul></>}
     {verified && text !== null && <DeliveryText text={text} literal={literal} className="market-request" />}
