@@ -10,7 +10,7 @@ const ENDS = new Date(2026, 5, 12, 15, 5).getTime();
 const WARNING = "The job can pay automatically after that time.";
 const manifest = () => createElement(DeliveryManifest, { text: null, files: [], repairs: [], verified: true, reviewEndsAt: ENDS, onRetry() {}, async onRead() {} });
 
-beforeEach(() => { vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] }); });
+beforeEach(() => { vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] }); });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 it.each([
@@ -32,7 +32,7 @@ it.each([
   expect(renderToStaticMarkup(manifest())).toContain(`<p>Review by Jun 12, 3:05 PM. ${words} ${WARNING}</p>`);
 });
 
-it("counts down each second and stops its timer at the deadline", async () => {
+it("changes the words at each minute and stops its timer at the deadline", async () => {
   const { document } = installMiniDom();
   vi.setSystemTime(ENDS - DAY - 2000);
   const { createRoot } = await import("react-dom/client");
@@ -44,11 +44,12 @@ it("counts down each second and stops its timer at the deadline", async () => {
     expect(box.textContent).toContain("Jun 12, 3:05 PM. 1 day 1 minute remaining.");
     await pass(2000);
     expect(box.textContent).toContain("Jun 12, 3:05 PM. 1 day remaining.");
-    vi.setSystemTime(ENDS - 2000);
-    await pass(1000);
-    expect(box.textContent).toContain("Jun 12, 3:05 PM. Less than a minute remaining.");
+    await pass(DAY - 2 * MINUTE);
+    expect(box.textContent).toContain("Jun 12, 3:05 PM. 2 minutes remaining.");
+    await pass(MINUTE);
+    expect(box.textContent).toContain("Jun 12, 3:05 PM. 1 minute remaining.");
     expect(vi.getTimerCount()).toBe(1);
-    await pass(1000);
+    await pass(MINUTE);
     expect(box.textContent).toContain(`Jun 12, 3:05 PM. The review window has ended. ${WARNING}`);
     expect(vi.getTimerCount()).toBe(0);
   } finally {
